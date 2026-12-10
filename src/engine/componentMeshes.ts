@@ -349,9 +349,10 @@ export function buildComponentVisual(
       map: tex,
       emissive: 0xffffff,
       emissiveMap: tex,
-      emissiveIntensity: 0.65,
-      roughness: 0.3,
+      emissiveIntensity: 0.3,
+      roughness: 0.5,
       metalness: 0.05,
+      envMapIntensity: 0.35,
     });
     localDisposables.push(screenMat);
     return new THREE.Mesh(new THREE.PlaneGeometry(w, h), screenMat);

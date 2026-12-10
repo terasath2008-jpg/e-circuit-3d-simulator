@@ -164,7 +164,7 @@ export class WorkbenchEngine {
       this.composer.addPass(new RenderPass(this.scene, this.camera));
       this.bloomPass = new UnrealBloomPass(
         new THREE.Vector2(width, height),
-        0.3,
+        0.2,
         0.35,
         0.9
       );

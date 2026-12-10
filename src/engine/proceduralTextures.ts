@@ -311,7 +311,7 @@ export function drawMeterDisplay(
   ctx.lineWidth = 3;
   ctx.strokeRect(3, 3, w - 6, h - 6);
 
-  ctx.fillStyle = kind === 'dc_supply' ? '#38bdf8' : '#4ade80';
+  ctx.fillStyle = kind === 'dc_supply' ? '#38bdf8' : '#bbf7d0';
   if (kind === 'voltmeter') {
     ctx.font = 'bold 20px monospace';
     ctx.fillText('VOLTMETER', 14, 28);
