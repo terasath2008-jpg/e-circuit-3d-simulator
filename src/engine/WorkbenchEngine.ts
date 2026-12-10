@@ -128,7 +128,7 @@ export class WorkbenchEngine {
     });
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.12;
+    this.renderer.toneMappingExposure = 1.22;
     this.renderer.setPixelRatio(this.isSoftwareGl ? 1 : Math.min(window.devicePixelRatio, 2));
     this.renderer.setSize(width, height);
     this.renderer.shadowMap.enabled = !this.isSoftwareGl;
@@ -141,6 +141,7 @@ export class WorkbenchEngine {
 
     const pmrem = new THREE.PMREMGenerator(this.renderer);
     this.scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+    this.scene.environmentIntensity = 1.0;
     pmrem.dispose();
 
     this.camera = new THREE.PerspectiveCamera(44, width / height, 0.1, 200);
@@ -163,9 +164,9 @@ export class WorkbenchEngine {
       this.composer.addPass(new RenderPass(this.scene, this.camera));
       this.bloomPass = new UnrealBloomPass(
         new THREE.Vector2(width, height),
-        0.52,
+        0.3,
         0.35,
-        0.82
+        0.9
       );
       this.composer.addPass(this.bloomPass);
     }
@@ -192,7 +193,7 @@ export class WorkbenchEngine {
   }
 
   private setupLighting() {
-    const hemi = new THREE.HemisphereLight(0xdbeafe, 0x1e293b, 0.65);
+    const hemi = new THREE.HemisphereLight(0xdbeafe, 0x1e293b, 1.6);
     this.scene.add(hemi);
 
     const key = new THREE.DirectionalLight(0xfff1e0, 2.2);
@@ -212,6 +213,10 @@ export class WorkbenchEngine {
     const rim = new THREE.DirectionalLight(0x38bdf8, 0.75);
     rim.position.set(-14, 10, -12);
     this.scene.add(rim);
+
+    const fill = new THREE.DirectionalLight(0xe2e8f0, 0.8);
+    fill.position.set(-12, 9, 14);
+    this.scene.add(fill);
   }
 
   private buildLabEnvironment(maxAniso: number) {
@@ -596,7 +601,8 @@ export class WorkbenchEngine {
       const hits = this.raycaster.intersectObjects(this.getRaycastTargets(), false);
 
       if (hits.length > 0) {
-        const hit = hits[0];
+        const pinHit = hits.find((h) => h.object.userData?.isPin);
+        const hit = pinHit ?? hits[0];
         const ud = hit.object.userData;
 
         // Pin clicked -> start or finish wire

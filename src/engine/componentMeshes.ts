@@ -44,18 +44,18 @@ export function createSharedMaterials(
 
   const copper = new THREE.MeshStandardMaterial({
     color: 0xd97742,
-    metalness: 0.92,
-    roughness: 0.24,
+    metalness: 0.8,
+    roughness: 0.34,
   });
   const brass = new THREE.MeshStandardMaterial({
     color: 0xeab308,
-    metalness: 0.9,
-    roughness: 0.22,
+    metalness: 0.8,
+    roughness: 0.32,
   });
   const brushedSteel = new THREE.MeshStandardMaterial({
     color: 0xcbd5e1,
-    metalness: 0.9,
-    roughness: 0.28,
+    metalness: 0.8,
+    roughness: 0.36,
     bumpMap: brushedTex,
     bumpScale: 0.015,
   });
@@ -74,17 +74,17 @@ export function createSharedMaterials(
   const glossyRedPlastic = new THREE.MeshStandardMaterial({
     color: 0xdc2626,
     metalness: 0.05,
-    roughness: 0.18,
+    roughness: 0.3,
   });
   const glossyGreenPlastic = new THREE.MeshStandardMaterial({
     color: 0x16a34a,
     metalness: 0.05,
-    roughness: 0.18,
+    roughness: 0.3,
   });
   const glossyBluePlastic = new THREE.MeshStandardMaterial({
     color: 0x2563eb,
     metalness: 0.05,
-    roughness: 0.22,
+    roughness: 0.32,
   });
   const yellowHolster = new THREE.MeshStandardMaterial({
     color: 0xf59e0b,
@@ -114,13 +114,13 @@ export function createSharedMaterials(
   const clearGlass = new THREE.MeshPhysicalMaterial({
     color: 0xffffff,
     metalness: 0,
-    roughness: 0.06,
+    roughness: 0.1,
     transmission: isSoftwareGl ? 0 : 0.9,
     transparent: true,
     opacity: isSoftwareGl ? 0.38 : 1.0,
     ior: 1.52,
     thickness: 0.35,
-    clearcoat: 1.0,
+    clearcoat: 0.4,
     depthWrite: false,
   });
   const waterClear = new THREE.MeshPhysicalMaterial({
@@ -137,7 +137,7 @@ export function createSharedMaterials(
     color: 0xffffff,
     map: solarTex,
     metalness: 0.35,
-    roughness: 0.16,
+    roughness: 0.28,
   });
 
   const allMats = [
@@ -350,7 +350,7 @@ export function buildComponentVisual(
       emissive: 0xffffff,
       emissiveMap: tex,
       emissiveIntensity: 0.65,
-      roughness: 0.15,
+      roughness: 0.3,
       metalness: 0.05,
     });
     localDisposables.push(screenMat);
@@ -368,8 +368,8 @@ export function buildComponentVisual(
       });
       const capMat = new THREE.MeshStandardMaterial({
         color: 0xd97706,
-        metalness: 0.75,
-        roughness: 0.25,
+        metalness: 0.7,
+        roughness: 0.32,
       });
       localDisposables.push(bodyMat, capMat);
 
@@ -582,7 +582,7 @@ export function buildComponentVisual(
       collar.position.y = 0.21;
       const btnMat = new THREE.MeshStandardMaterial({
         color: comp.color === '#22c55e' ? 0x16a34a : 0xdc2626,
-        roughness: 0.22,
+        roughness: 0.3,
         metalness: 0.05,
       });
       localDisposables.push(btnMat);
@@ -770,7 +770,7 @@ export function buildComponentVisual(
         color: 0x64748b,
         emissive: 0xff3b00,
         emissiveIntensity: 0.0,
-        metalness: 0.82,
+        metalness: 0.7,
         roughness: 0.35,
       });
       glowMats.push(coilMat);
@@ -1167,8 +1167,8 @@ export function buildComponentVisual(
         color: 0xcbd5e1,
         emissive: 0xff5400,
         emissiveIntensity: 0.0,
-        metalness: 0.9,
-        roughness: 0.25,
+        metalness: 0.8,
+        roughness: 0.32,
       });
       glowMats.push(tipMat);
       localDisposables.push(tipMat);
