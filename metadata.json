@@ -1,0 +1,6 @@
+{
+  "name": "E-CIRCUIT",
+  "description": "Build Anything. Power Everything. Hyper-realistic 3D Electrical Circuit Builder Sandbox Simulator with live Ohm's Law physics, 3D components, and 54 engineering challenges.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
