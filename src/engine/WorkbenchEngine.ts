@@ -30,6 +30,38 @@ const _axisY = new THREE.Vector3(0, 1, 0);
 const _dummy = new THREE.Object3D();
 const _color = new THREE.Color();
 
+// Wires run as neat right-angle lines close to the bench top. Each wire gets its own
+// small sideways offset (a "lane") so parallel runs do not sit on top of each other.
+const WIRE_ROUTE_Y = 0.09;
+const WIRE_LANE_GAP = 0.09;
+const WIRE_CORNER_RADIUS = 0.14;
+const WIRE_TUBE_SEGMENTS = 48;
+
+/** Drops repeated points and rounds each right-angle corner with a short chamfer. */
+function softenWireCorners(points: THREE.Vector3[]): THREE.Vector3[] {
+  const clean: THREE.Vector3[] = [];
+  for (const p of points) {
+    if (clean.length === 0 || clean[clean.length - 1].distanceTo(p) > 1e-4) clean.push(p);
+  }
+  if (clean.length < 3) return clean;
+  const out: THREE.Vector3[] = [clean[0]];
+  for (let i = 1; i < clean.length - 1; i++) {
+    const prev = clean[i - 1];
+    const corner = clean[i];
+    const next = clean[i + 1];
+    const inLen = prev.distanceTo(corner);
+    const outLen = corner.distanceTo(next);
+    const r = Math.min(WIRE_CORNER_RADIUS, inLen / 2, outLen / 2);
+    if (r < 1e-3) {
+      out.push(corner);
+    } else {
+      out.push(corner.clone().lerp(prev, r / inLen), corner.clone().lerp(next, r / outLen));
+    }
+  }
+  out.push(clean[clean.length - 1]);
+  return out;
+}
+
 export interface WorkbenchCallbacks {
   onSelectComponent: (compId: string | null) => void;
   onMoveComponent: (compId: string, x: number, z: number) => void;
@@ -82,6 +114,7 @@ export class WorkbenchEngine {
   private pendingPlaceType: ComponentTypeId | null = null;
   private activeWireColor: WireColorId = 'red';
   private gridSnap = true;
+  private wiresHidden = false;
 
   // Interactive gesture state
   private draggingCompId: string | null = null;
@@ -298,6 +331,7 @@ export class WorkbenchEngine {
     pendingPlaceType: ComponentTypeId | null;
     activeWireColor: WireColorId;
     gridSnap: boolean;
+    wiresHidden: boolean;
   }) {
     this.components = params.components;
     this.wires = params.wires;
@@ -307,6 +341,7 @@ export class WorkbenchEngine {
     this.pendingPlaceType = params.pendingPlaceType;
     this.activeWireColor = params.activeWireColor;
     this.gridSnap = params.gridSnap;
+    this.wiresHidden = params.wiresHidden;
 
     // Trigger juice on newly burned components
     if (params.simResult.newlyBurnedIds.length > 0) {
@@ -322,6 +357,7 @@ export class WorkbenchEngine {
 
     this.reconcileComponents();
     this.reconcileWires();
+    if (this.previewWireMesh) this.previewWireMesh.visible = !this.wiresHidden;
   }
 
   private reconcileComponents() {
@@ -369,23 +405,23 @@ export class WorkbenchEngine {
     return out;
   }
 
-  private createWireCurve(pA: THREE.Vector3, pB: THREE.Vector3): THREE.CatmullRomCurve3 {
-    const dist = pA.distanceTo(pB);
-    const mid1 = new THREE.Vector3().lerpVectors(pA, pB, 0.25);
-    const mid2 = new THREE.Vector3().lerpVectors(pA, pB, 0.75);
-    const sagY = Math.max(0.06, Math.min(pA.y, pB.y) - Math.min(0.18, dist * 0.04));
-    mid1.y = Math.max(0.08, sagY + 0.04);
-    mid2.y = Math.max(0.08, sagY + 0.04);
-    // Subtle horizontal bow so overlapping wires stay distinguishable
-    const dx = pB.x - pA.x;
-    const dz = pB.z - pA.z;
-    const perpX = -dz * 0.03;
-    const perpZ = dx * 0.03;
-    mid1.x += perpX;
-    mid1.z += perpZ;
-    mid2.x += perpX;
-    mid2.z += perpZ;
-    return new THREE.CatmullRomCurve3([pA.clone(), mid1, mid2, pB.clone()]);
+  /** Right-angle route between two pins. `lane` spreads parallel runs apart (render only). */
+  private createWireCurve(pA: THREE.Vector3, pB: THREE.Vector3, lane = 2): THREE.CatmullRomCurve3 {
+    const xMid = (pA.x + pB.x) / 2 + ((lane % 5) - 2) * WIRE_LANE_GAP;
+    const rowOffset = (Math.floor(lane / 5) % 5) - 2;
+    const zA = pA.z + rowOffset * WIRE_LANE_GAP;
+    const zB = pB.z + rowOffset * WIRE_LANE_GAP;
+    const pts = [
+      pA.clone(),
+      new THREE.Vector3(pA.x, WIRE_ROUTE_Y, pA.z),
+      new THREE.Vector3(pA.x, WIRE_ROUTE_Y, zA),
+      new THREE.Vector3(xMid, WIRE_ROUTE_Y, zA),
+      new THREE.Vector3(xMid, WIRE_ROUTE_Y, zB),
+      new THREE.Vector3(pB.x, WIRE_ROUTE_Y, zB),
+      new THREE.Vector3(pB.x, WIRE_ROUTE_Y, pB.z),
+      pB.clone(),
+    ];
+    return new THREE.CatmullRomCurve3(softenWireCorners(pts), false, 'centripetal');
   }
 
   private reconcileWires() {
@@ -400,16 +436,16 @@ export class WorkbenchEngine {
       }
     }
 
-    for (const w of this.wires) {
+    for (const [lane, w] of this.wires.entries()) {
       const pA = this.getPinWorldPosition(w.fromCompId, w.fromPinId, _vecA);
       const pB = this.getPinWorldPosition(w.toCompId, w.toPinId, _vecB);
-      const geoKey = `${pA.x.toFixed(2)},${pA.z.toFixed(2)}->${pB.x.toFixed(2)},${pB.z.toFixed(2)}`;
+      const geoKey = `${pA.x.toFixed(2)},${pA.z.toFixed(2)}->${pB.x.toFixed(2)},${pB.z.toFixed(2)}#${lane}`;
       const colorInfo = WIRE_COLORS.find((c) => c.id === w.color) ?? WIRE_COLORS[0];
 
       let rec = this.wireVisuals.get(w.id);
       if (!rec) {
-        const curve = this.createWireCurve(pA, pB);
-        const geo = new THREE.TubeGeometry(curve, 24, 0.036, 8, false);
+        const curve = this.createWireCurve(pA, pB, lane);
+        const geo = new THREE.TubeGeometry(curve, WIRE_TUBE_SEGMENTS, 0.036, 8, false);
         const mat = new THREE.MeshStandardMaterial({
           color: colorInfo.hex,
           roughness: 0.4,
@@ -424,11 +460,12 @@ export class WorkbenchEngine {
         rec = { wire: w, mesh, curve, material: mat, lastKey: geoKey };
         this.wireVisuals.set(w.id, rec);
       } else if (rec.lastKey !== geoKey) {
-        rec.curve = this.createWireCurve(pA, pB);
+        rec.curve = this.createWireCurve(pA, pB, lane);
         rec.mesh.geometry.dispose();
-        rec.mesh.geometry = new THREE.TubeGeometry(rec.curve, 24, 0.036, 8, false);
+        rec.mesh.geometry = new THREE.TubeGeometry(rec.curve, WIRE_TUBE_SEGMENTS, 0.036, 8, false);
         rec.lastKey = geoKey;
       }
+      rec.mesh.visible = !this.wiresHidden;
 
       // Wire glow / short-circuit red warning highlight
       const simW = this.simResult?.wires[w.id];
@@ -484,8 +521,10 @@ export class WorkbenchEngine {
       for (const pv of vis.pinVisuals.values()) targets.push(pv.mesh);
       targets.push(vis.hitBox);
     }
-    for (const w of this.wireVisuals.values()) {
-      targets.push(w.mesh);
+    if (!this.wiresHidden) {
+      for (const w of this.wireVisuals.values()) {
+        targets.push(w.mesh);
+      }
     }
     return targets;
   }
@@ -529,6 +568,7 @@ export class WorkbenchEngine {
     }
     const curve = this.createWireCurve(this.wiringFrom.worldPos, targetPoint);
     const geo = new THREE.TubeGeometry(curve, 20, 0.035, 8, false);
+    if (this.previewWireMesh) this.previewWireMesh.visible = !this.wiresHidden;
     const colorInfo = WIRE_COLORS.find((c) => c.id === this.activeWireColor) ?? WIRE_COLORS[0];
     if (!this.previewWireMesh) {
       const mat = new THREE.MeshStandardMaterial({
@@ -539,6 +579,7 @@ export class WorkbenchEngine {
         opacity: 0.78,
       });
       this.previewWireMesh = new THREE.Mesh(geo, mat);
+      this.previewWireMesh.visible = !this.wiresHidden;
       this.scene.add(this.previewWireMesh);
     } else {
       this.previewWireMesh.geometry.dispose();
@@ -773,7 +814,7 @@ export class WorkbenchEngine {
   private updateCurrentPulses() {
     let idx = 0;
     const maxP = this.particles.maxPulses;
-    if (!this.simResult?.masterPowerOn) {
+    if (!this.simResult?.masterPowerOn || this.wiresHidden) {
       this.particles.pulseMesh.count = 0;
       return;
     }

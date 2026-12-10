@@ -114,6 +114,7 @@ export default function App() {
   const [gridSnap, setGridSnap] = useState(true);
   const [toolboxOpen, setToolboxOpen] = useState(true);
   const [hudCollapsed, setHudCollapsed] = useState(false);
+  const [wiresHidden, setWiresHidden] = useState(false);
   const [showLearnCard, setShowLearnCard] = useState(false);
   const [aiOpen, setAiOpen] = useState(false);
   const [muted, setMuted] = useState(false);
@@ -331,6 +332,7 @@ export default function App() {
       pendingPlaceType,
       activeWireColor,
       gridSnap,
+      wiresHidden,
     });
   }, [
     components,
@@ -341,6 +343,7 @@ export default function App() {
     pendingPlaceType,
     activeWireColor,
     gridSnap,
+    wiresHidden,
   ]);
 
   // Actions
@@ -586,13 +589,32 @@ export default function App() {
           soundEngine.setMuted(!prev);
           return !prev;
         });
-      } else if (e.key.toLowerCase() === 'h' && screenState === 'playing') {
-        setHudCollapsed((prev) => !prev);
+      } else if (
+        e.key.toLowerCase() === 'h' &&
+        !e.ctrlKey &&
+        !e.metaKey &&
+        !e.altKey &&
+        screenState === 'playing'
+      ) {
+        // Visual only: hiding wires never changes connections or the simulation
+        const nextHidden = !wiresHidden;
+        setWiresHidden(nextHidden);
+        setToastMessage(
+          nextHidden ? 'Wires hidden. Press H to show them again.' : 'Wires are visible again.',
+        );
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [screenState, gameMode, selectedId, handleStartGame, handleRotateComponent, handleDeleteComponent]);
+  }, [
+    screenState,
+    gameMode,
+    selectedId,
+    wiresHidden,
+    handleStartGame,
+    handleRotateComponent,
+    handleDeleteComponent,
+  ]);
 
   // Live Circuit Summary string for AI Lab Engineer
   const circuitSummary = useMemo(() => {
@@ -919,7 +941,7 @@ export default function App() {
                 type="button"
                 onClick={() => setHudCollapsed((v) => !v)}
                 aria-label={hudCollapsed ? 'Expand Panels' : 'Collapse Panels'}
-                title="Hide Side Panels [H]"
+                title="Hide Side Panels"
                 className="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 cursor-pointer"
               >
                 {hudCollapsed ? <ChevronDown className="w-3.5 h-3.5" /> : <ChevronUp className="w-3.5 h-3.5" />}
